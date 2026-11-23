@@ -1,0 +1,79 @@
+version: "3.8"
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: fileguard-db
+    environment:
+      POSTGRES_USER: fileguard
+      POSTGRES_PASSWORD: fileguard_secret_password
+      POSTGRES_DB: fileguard
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fileguard"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - fileguard-network
+
+  clamav:
+    image: clamav/clamav:latest
+    container_name: fileguard-clamav
+    ports:
+      - "3310:3310"
+    volumes:
+      - clamav_data:/var/lib/clamav
+    networks:
+      - fileguard-network
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend/Dockerfile
+    container_name: fileguard-backend
+    environment:
+      DATABASE_URL: postgresql://fileguard:fileguard_secret_password@db:5432/fileguard
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: 3310
+      CLAMAV_ENABLED: "true"
+      MAX_UPLOAD_SIZE_MB: 100
+      FILE_RETENTION_MINUTES: 60
+      VIRUSTOTAL_API_KEY: ""
+    ports:
+      - "8000:8000"
+    volumes:
+      - temp_uploads:/tmp/fileguard_uploads
+    depends_on:
+      db:
+        condition: service_healthy
+      clamav:
+        condition: service_started
+    networks:
+      - fileguard-network
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend/Dockerfile
+    container_name: fileguard-frontend
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000/api
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - fileguard-network
+
+volumes:
+  postgres_data:
+  clamav_data:
+  temp_uploads:
+
+networks:
+  fileguard-network:
+    driver: bridge

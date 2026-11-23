@@ -1,0 +1,34 @@
+# Environments & Dependencies
+.venv/
+env/
+venv/
+node_modules/
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+
+# Python cache & build
+__pycache__/
+*.py[cod]
+*$py.class
+*.pytest_cache/
+.pytest_cache/
+
+# Local databases & uploads
+*.db
+*.sqlite3
+fileguard.db
+temp_uploads/
+/temp_uploads
+
+# Secrets & Environment variables
+.env
+!.env.example
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/

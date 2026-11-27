@@ -1,14 +1,56 @@
 import axios from "axios";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
+function getBaseUrl(): string {
+  // If explicitly configured (e.g. deployed backend URL on Render/Railway)
+  if (process.env.NEXT_PUBLIC_API_URL) {
+    let url = process.env.NEXT_PUBLIC_API_URL.trim().replace(/\/+$/, "");
+    if (!url.endsWith("/api") && !url.includes("/api/")) {
+      url = `${url}/api`;
+    }
+    return url;
+  }
+
+  // If running in browser:
+  if (typeof window !== "undefined") {
+    // If running locally, connect directly to FastAPI port 8000
+    if (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") {
+      return "http://127.0.0.1:8000/api";
+    }
+    // If deployed on Vercel or other host without NEXT_PUBLIC_API_URL set:
+    // Fall back to relative /api (proxied by next.config.mjs rewrites)
+    return "/api";
+  }
+
+  return "http://127.0.0.1:8000/api";
+}
+
+const API_BASE_URL = getBaseUrl();
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   headers: {
     "Content-Type": "application/json",
   },
-  timeout: 45000,
+  timeout: 60000,
 });
+
+// Response interceptor to give clear, human-readable diagnostics on 404 or connection failures
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (!error.response) {
+      error.message = `Cannot reach backend server. If running locally, ensure your Python FastAPI server is running with 'uvicorn app.main:app --port 8000'. If deployed on Vercel, configure NEXT_PUBLIC_API_URL with your live backend URL.`;
+    } else if (error.response.status === 404) {
+      const serverDetail = error.response.data?.detail;
+      if (serverDetail && serverDetail !== "Not Found") {
+        error.message = serverDetail;
+      } else {
+        error.message = `Backend endpoint not found (404). The Python FastAPI backend service is not running or NEXT_PUBLIC_API_URL is missing in environment variables.`;
+      }
+    }
+    return Promise.reject(error);
+  }
+);
 
 export interface UploadResponse {
   scan_id: string;

@@ -45,7 +45,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Mount API router under both /api and root / to prevent 404s when baseUrl excludes /api
 app.include_router(api_router, prefix=settings.API_V1_STR)
+app.include_router(api_router)
 
 @app.get("/")
 def root():
@@ -56,6 +58,7 @@ def root():
         "docs_url": "/docs"
     }
 
+@app.get("/health")
 @app.get("/api/health")
 def health_check():
     return {

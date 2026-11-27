@@ -147,7 +147,11 @@ export default function FileScannerPage() {
     } catch (err: any) {
       setIsUploading(false);
       setIsScanning(false);
-      const detail = err.response?.data?.detail || err.message || "An error occurred during file scanning.";
+      let detail = err.message || "An error occurred during file scanning.";
+      const backendDetail = err.response?.data?.detail;
+      if (backendDetail && backendDetail !== "Not Found" && typeof backendDetail === "string") {
+        detail = backendDetail;
+      }
       setErrorMsg(detail);
     }
   };

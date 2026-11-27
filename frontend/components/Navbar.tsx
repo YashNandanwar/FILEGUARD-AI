@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Search,
@@ -10,8 +10,10 @@ import {
   ArrowRight,
   ExternalLink,
   PlusCircle,
-  CheckCircle2
+  CheckCircle2,
+  AlertCircle
 } from "lucide-react";
+import { api } from "@/lib/api";
 
 const pageTitles: Record<string, { title: string; subtitle: string }> = {
   "/": { title: "Security Overview Dashboard", subtitle: "Real-time threat status & scan activity analytics" },
@@ -27,6 +29,25 @@ export function Navbar() {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
   const [showNotifications, setShowNotifications] = useState(false);
+  const [backendStatus, setBackendStatus] = useState<"ready" | "offline" | "checking">("checking");
+
+  useEffect(() => {
+    let isMounted = true;
+    const checkStatus = async () => {
+      try {
+        await api.getEnginesStatus();
+        if (isMounted) setBackendStatus("ready");
+      } catch {
+        if (isMounted) setBackendStatus("offline");
+      }
+    };
+    checkStatus();
+    const interval = setInterval(checkStatus, 20000);
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, []);
 
   // If path starts with /scan/ and has an ID
   const isScanReport = pathname.startsWith("/scan/") && pathname !== "/scan";
@@ -68,10 +89,24 @@ export function Navbar() {
         </form>
 
         {/* Engine Status Indicator Pill */}
-        <div className="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-xl border bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-800/40">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span className="text-xs font-semibold tracking-wide">Engines Ready</span>
-        </div>
+        {backendStatus === "ready" && (
+          <div className="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-xl border bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-800/40" title="Backend connected & inspection engines active">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span className="text-xs font-semibold tracking-wide">Engines Ready</span>
+          </div>
+        )}
+        {backendStatus === "offline" && (
+          <div className="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-xl border bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/30 dark:text-rose-400 dark:border-rose-800/40" title="FastAPI backend is offline or unreachable. Start backend on port 8000.">
+            <span className="w-2 h-2 rounded-full bg-rose-500"></span>
+            <span className="text-xs font-semibold tracking-wide">Backend Offline</span>
+          </div>
+        )}
+        {backendStatus === "checking" && (
+          <div className="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-xl border bg-slate-50 text-slate-500 border-slate-200 dark:bg-slate-900/30 dark:text-slate-400 dark:border-slate-800/40">
+            <span className="w-2 h-2 rounded-full bg-slate-400 animate-pulse"></span>
+            <span className="text-xs font-semibold tracking-wide">Checking Engine...</span>
+          </div>
+        )}
 
         {/* Notifications Icon with popover */}
         <div className="relative">

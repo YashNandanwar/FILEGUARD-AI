@@ -1,7 +1,7 @@
 import axios from "axios";
 
 function getBaseUrl(): string {
-  // If explicitly configured (e.g. deployed backend URL on Render/Railway)
+  // 1. If explicit NEXT_PUBLIC_API_URL is configured (e.g. deployed backend URL on Render/Railway)
   if (process.env.NEXT_PUBLIC_API_URL) {
     let url = process.env.NEXT_PUBLIC_API_URL.trim().replace(/\/+$/, "");
     if (!url.endsWith("/api") && !url.includes("/api/")) {
@@ -10,18 +10,14 @@ function getBaseUrl(): string {
     return url;
   }
 
-  // If running in browser:
+  // 2. In browser environment: use same-origin relative /api
+  // This seamlessly works on Vercel, localhost, or any cloud host
   if (typeof window !== "undefined") {
-    // If running locally, connect directly to FastAPI port 8000
-    if (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") {
-      return "http://127.0.0.1:8000/api";
-    }
-    // If deployed on Vercel or other host without NEXT_PUBLIC_API_URL set:
-    // Fall back to relative /api (proxied by next.config.mjs rewrites)
     return "/api";
   }
 
-  return "http://127.0.0.1:8000/api";
+  // 3. Server-side rendering default
+  return process.env.BACKEND_URL ? `${process.env.BACKEND_URL}/api` : "http://127.0.0.1:8000/api";
 }
 
 const API_BASE_URL = getBaseUrl();
